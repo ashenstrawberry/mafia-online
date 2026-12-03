@@ -4,6 +4,7 @@ const ROLES = {
   mafia:   { name: "마피아", desc: "밤마다 함께 한 명을 고르세요. 시민 수와 같아지면 승리!" },
   doctor:  { name: "의사",   desc: "밤마다 한 명을 살릴 수 있어요. 자기 자신도 가능." },
   police:  { name: "경찰",   desc: "밤마다 한 명이 마피아인지 확인할 수 있어요." },
+  couple:  { name: "커플",   desc: "시민 편. 연인이 누군지 알고, 밤에 둘이서 몰래 대화할 수 있어요. 마피아가 한 명을 노리면 다른 한 명이 대신 죽어요." },
   citizen: { name: "시민",   desc: "토론과 투표로 마피아를 모두 찾아내세요." },
 };
 
@@ -116,12 +117,13 @@ function roleBadge() {
   if (!showRole) {
     return `<div class="my-role hidden-role" id="role">🙈 내 역할 <span>눌러서 보기</span></div>`;
   }
-  const extra = r === "mafia"
-    ? view.players.filter(p => p.role === "mafia" && p.id !== view.me.id).map(p => p.name)
+  const extra = r === "mafia" || r === "couple"
+    ? view.players.filter(p => p.role === r && p.id !== view.me.id).map(p => p.name)
     : [];
+  const label = r === "couple" ? "💕 연인" : "동료";
   return `<div class="my-role role-${r} hidden-role" id="role">
       ${ROLES[r].name}${view.me.alive ? "" : " (사망)"}
-      <span>${extra.length ? `동료: ${extra.map(esc).join(", ")}` : "눌러서 가리기"}</span>
+      <span>${extra.length ? `${label}: ${extra.map(esc).join(", ")}` : "눌러서 가리기"}</span>
     </div>
     <p class="small muted" style="margin-top:-8px">${ROLES[r].desc}</p>`;
 }
@@ -167,6 +169,21 @@ function shareUrl() {
   return `${base}/?room=${view.code}`;
 }
 
+// 지금 인원과 설정이면 역할이 어떻게 나뉘는지 미리 보여 줌
+function roleSummary(n, s) {
+  const mafia = s.mafia || s.recommendedMafia;
+  const parts = [["마피아", mafia], ["의사", s.doctor ? 1 : 0], ["경찰", s.police ? 1 : 0], ["커플", s.couple ? 2 : 0]];
+  const special = parts.reduce((a, [, k]) => a + k, 0);
+  const citizens = n - special;
+  const text = parts.filter(([, k]) => k).map(([name, k]) => `${name} ${k}`).concat(`시민 ${Math.max(citizens, 0)}`).join(" · ");
+  let warn = "";
+  if (n < 4) warn = "최소 4명이 필요해요.";
+  else if (citizens < 0) warn = `역할이 인원보다 ${-citizens}명 많아요. 역할을 줄이거나 사람을 더 모아 주세요.`;
+  else if (mafia * 2 >= n) warn = "마피아가 너무 많아요. 전체 인원의 절반보다 적어야 해요.";
+  return `<p class="small center ${warn ? "" : "muted"}" style="margin-top:12px">
+    ${n}명 기준: ${text}${warn ? `<br><span style="color:var(--mafia)">${warn}</span>` : ""}</p>`;
+}
+
 function renderLobby() {
   const s = view.settings;
   const host = view.me.isHost;
@@ -190,7 +207,10 @@ function renderLobby() {
       <input id="doctor" type="checkbox" ${s.doctor ? "checked" : ""} ${host ? "" : "disabled"}>
       <label for="police">경찰 포함</label>
       <input id="police" type="checkbox" ${s.police ? "checked" : ""} ${host ? "" : "disabled"}>
+      <label for="couple">커플 포함 (2명)</label>
+      <input id="couple" type="checkbox" ${s.couple ? "checked" : ""} ${host ? "" : "disabled"}>
     </div>
+    ${roleSummary(n, s)}
 
     ${host
       ? `<button class="primary" id="start" ${n < 4 ? "disabled" : ""}>게임 시작</button>`
@@ -201,6 +221,7 @@ function renderLobby() {
     document.getElementById("mafia").onchange = e => act("settings", { mafia: Number(e.target.value) });
     document.getElementById("doctor").onchange = e => act("settings", { doctor: e.target.checked });
     document.getElementById("police").onchange = e => act("settings", { police: e.target.checked });
+    document.getElementById("couple").onchange = e => act("settings", { couple: e.target.checked });
     document.getElementById("start").onclick = () => act("start");
     app.querySelectorAll("[data-kick]").forEach(b => (b.onclick = () => act("kick", { target: b.dataset.kick })));
   }
@@ -233,6 +254,8 @@ function renderNight() {
     } else {
       body = `<p>조사할 사람을 고르세요. 한 번 고르면 바꿀 수 없어요.</p>${choiceButtons(alive.filter(p => p.id !== me.id), null, "night")}`;
     }
+  } else if (me.role === "couple") {
+    body = `<div class="banner">💕 밤이에요. 아래 채팅으로 연인과 둘이서만 대화할 수 있어요.</div>`;
   } else {
     body = `<div class="banner">밤이에요. 화면을 가리고 아침을 기다리세요. 😴</div>`;
   }
@@ -306,6 +329,7 @@ const CHANNEL_INFO = {
   all:   { mode: "전체 대화",        placeholder: "모두에게 메시지 보내기" },
   mafia: { mode: "🔪 마피아끼리만",   placeholder: "마피아끼리 몰래 대화하기" },
   dead:  { mode: "👻 죽은 사람끼리만", placeholder: "관전자끼리 대화하기 (산 사람은 못 봐요)" },
+  couple:{ mode: "💕 커플끼리만",      placeholder: "연인에게 몰래 메시지 보내기" },
 };
 
 function renderChat() {
@@ -327,7 +351,8 @@ function renderChat() {
     ? view.chat.map(m => {
         if (m.system) return `<li class="system">${esc(m.text)}</li>`;
         const tag = m.channel === "mafia" ? '<span class="tag mafia">마피아</span>'
-                  : m.channel === "dead" ? '<span class="tag dead">관전</span>' : "";
+                  : m.channel === "dead" ? '<span class="tag dead">관전</span>'
+                  : m.channel === "couple" ? '<span class="tag couple">커플</span>' : "";
         return `<li class="${m.mine ? "mine" : ""} ch-${m.channel}">
           <div class="who">${tag}${m.mine ? "나" : esc(m.name)}</div>
           <div class="bubble">${esc(m.text)}</div>

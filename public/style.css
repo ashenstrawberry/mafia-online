@@ -10,6 +10,7 @@
   --police: #3b82f6;
   --citizen: #eab308;
   --accent: #a855f7;
+  --couple: #ec4899;
 }
 
 * { box-sizing: border-box; }
@@ -122,6 +123,7 @@ input.code { text-transform: uppercase; letter-spacing: .3em; text-align: center
 .role-doctor { color: var(--doctor); }
 .role-police { color: var(--police); }
 .role-citizen { color: var(--citizen); }
+.role-couple { color: var(--couple); }
 
 .hidden-role { cursor: pointer; }
 
@@ -174,6 +176,8 @@ input.code { text-transform: uppercase; letter-spacing: .3em; text-align: center
 .tag { font-size: .7rem; padding: 1px 6px; border-radius: 999px; margin-right: 4px; border: 1px solid currentColor; }
 .tag.mafia { color: var(--mafia); }
 .tag.dead { color: var(--muted); }
+.tag.couple { color: var(--couple); }
+.chat-list li.ch-couple .bubble { border-color: var(--couple); background: #2a1222; }
 .chat-form { display: flex; gap: 8px; }
 .chat-form input { flex: 1; padding: 10px 12px; }
 .chat-form button { flex: none; }

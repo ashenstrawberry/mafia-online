@@ -8,7 +8,7 @@ const crypto = require("crypto");
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC = path.join(__dirname, "public");
-const ROLE_NAMES = { mafia: "마피아", doctor: "의사", police: "경찰", citizen: "시민" };
+const ROLE_NAMES = { mafia: "마피아", doctor: "의사", police: "경찰", couple: "커플", citizen: "시민" };
 const rooms = new Map();
 const STARTED_AT = Date.now();
 
@@ -64,12 +64,15 @@ function chatChannel(room, p) {
   if (room.phase === "lobby" || room.phase === "end") return "all";
   if (!p.alive) return "dead";
   if (room.phase === "day") return "all";
-  return p.role === "mafia" ? "mafia" : null; // 밤에는 마피아만 몰래 대화
+  if (p.role === "mafia") return "mafia";   // 밤에는 마피아끼리 몰래 대화
+  if (p.role === "couple") return "couple"; // 커플도 둘이서만 대화
+  return null;
 }
 
 function canRead(room, p, msg) {
   if (msg.channel === "all" || room.phase === "lobby" || room.phase === "end") return true;
   if (msg.channel === "mafia") return p.role === "mafia" || !p.alive;
+  if (msg.channel === "couple") return p.role === "couple" || !p.alive;
   if (msg.channel === "dead") return !p.alive;
   return false;
 }
@@ -94,7 +97,7 @@ function startGame(room) {
   const mafia = s.mafia || recommendedMafia(n);
   if (n < 4) throw new Error("최소 4명이 있어야 시작할 수 있어요.");
   if (mafia * 2 >= n) throw new Error("마피아가 너무 많아요. 전체 인원의 절반보다 적어야 해요.");
-  const roles = [...Array(mafia).fill("mafia"), ...(s.doctor ? ["doctor"] : []), ...(s.police ? ["police"] : [])];
+  const roles = [...Array(mafia).fill("mafia"), ...(s.doctor ? ["doctor"] : []), ...(s.police ? ["police"] : []), ...(s.couple ? ["couple", "couple"] : [])];
   if (roles.length > n) throw new Error("역할 수가 인원보다 많아요.");
   while (roles.length < n) roles.push("citizen");
   shuffle(roles);
@@ -120,12 +123,22 @@ function nightDone(room) {
 
 function resolveNight(room) {
   const { lastMafiaPick: kill, save } = room.night;
-  const victim = kill && find(room, kill);
+  const target = kill && find(room, kill);
+  // 커플: 한 명이 노려지면 살아 있는 연인이 대신 죽는다
+  const partner = target && target.role === "couple"
+    ? room.players.find(p => p.role === "couple" && p !== target && p.alive)
+    : null;
+  const victim = partner || target;
   if (!victim || !victim.alive) {
     room.message = `${room.day}번째 밤은 조용히 지나갔어요. 아무도 죽지 않았습니다.`;
-  } else if (kill === save) {
+  } else if (victim.id === save || target.id === save) {
+    // 의사가 노려진 사람이나 대신 죽을 연인 중 한 명이라도 지켰으면 공격은 막힘
     room.message = `의사가 누군가를 살렸습니다! ${room.day}번째 밤엔 아무도 죽지 않았어요.`;
     room.log.push(`${room.day}번째 밤: 의사가 공격을 막아냄`);
+  } else if (partner) {
+    victim.alive = false;
+    room.message = `💕 ${partner.name}님이 연인 ${target.name}님을 대신해 마피아에게 당했습니다.`;
+    room.log.push(`${room.day}번째 밤: ${partner.name}님이 연인을 지키고 사망`);
   } else {
     victim.alive = false;
     room.message = `${victim.name}님이 마피아에게 당했습니다.`;
@@ -183,7 +196,8 @@ function viewFor(room, pid) {
   const me = find(room, pid);
   const spectator = !me.alive && room.phase !== "lobby";
   const canSee = p =>
-    room.phase === "end" || p.id === pid || spectator || (me.role === "mafia" && p.role === "mafia");
+    room.phase === "end" || p.id === pid || spectator || (me.role === "mafia" && p.role === "mafia") ||
+    (me.role === "couple" && p.role === "couple");
   const v = {
     code: room.code,
     phase: room.phase,
@@ -240,6 +254,7 @@ function handleAction(room, me, body) {
       if (!isHost || room.phase !== "lobby") throw new Error("방장만 바꿀 수 있어요.");
       if (typeof body.doctor === "boolean") room.settings.doctor = body.doctor;
       if (typeof body.police === "boolean") room.settings.police = body.police;
+      if (typeof body.couple === "boolean") room.settings.couple = body.couple;
       if (body.mafia !== undefined) room.settings.mafia = Math.min(5, Math.max(0, Number(body.mafia) || 0));
       break;
     }
@@ -357,7 +372,7 @@ const server = http.createServer(async (req, res) => {
       const pid = newId();
       rooms.set(code, {
         code, hostId: pid, phase: "lobby", day: 0, message: "", log: [], winner: null,
-        settings: { mafia: 0, doctor: true, police: true },
+        settings: { mafia: 0, doctor: true, police: true, couple: false },
         players: [{ id: pid, name, role: null, alive: true, connected: false, policeLog: [] }],
         night: emptyNight(), votes: {}, clients: new Set(), lastActive: Date.now(),
         chat: [], chatSeq: 0,
