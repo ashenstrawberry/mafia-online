@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>서버 상태</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .light { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 1.4rem; font-weight: 800; margin: 6px 0 4px; }
+    .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--muted); flex: none; }
+    .dot.ok { background: var(--doctor); box-shadow: 0 0 0 6px rgba(34, 197, 94, .18); }
+    .dot.bad { background: var(--mafia); box-shadow: 0 0 0 6px rgba(239, 68, 68, .18); }
+    .dot.wait { background: var(--citizen); animation: blink 1s infinite; }
+    @keyframes blink { 50% { opacity: .3; } }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+    .stat { background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    .stat b { display: block; font-size: 1.5rem; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .stat span { color: var(--muted); font-size: .85rem; }
+    .meta { margin-top: 14px; font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📡 서버 상태</h1>
+    <p class="sub">마피아 온라인 · 10초마다 자동 새로고침</p>
+  </header>
+  <main>
+    <div class="light"><span class="dot wait" id="dot"></span><span id="headline">확인 중…</span></div>
+    <p class="center muted small" id="detail">서버가 자고 있었다면 깨어나는 데 최대 1분 걸려요.</p>
+
+    <div class="stats">
+      <div class="stat"><span>켜진 지</span><b id="uptime">–</b></div>
+      <div class="stat"><span>열린 방</span><b id="rooms">–</b></div>
+      <div class="stat"><span>게임 중인 방</span><b id="playing">–</b></div>
+      <div class="stat"><span>지금 접속 중</span><b id="connected">–</b></div>
+    </div>
+
+    <div class="meta">
+      <div>대기실 <span id="waiting">–</span>개 · 끝난 게임 <span id="finished">–</span>개 · 등록된 참가자 <span id="players">–</span>명</div>
+      <div>응답 속도 <span id="ms">–</span> · 버전 <span id="version">–</span> · 마지막 확인 <span id="checked">–</span></div>
+    </div>
+
+    <a href="/"><button class="primary" type="button">게임으로 가기</button></a>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    function fmtUptime(s) {
+      const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
+      if (d) return `${d}일 ${h}시간`;
+      if (h) return `${h}시간 ${m}분`;
+      if (m) return `${m}분`;
+      return `${s}초`;
+    }
+
+    function setLight(kind, headline, detail) {
+      $("dot").className = "dot " + kind;
+      $("headline").textContent = headline;
+      $("detail").textContent = detail;
+    }
+
+    let busy = false;
+    async function check() {
+      if (busy) return;  // 서버가 깨어나는 중이면 이전 확인이 끝날 때까지 기다림
+      busy = true;
+      const t0 = performance.now();
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 70000);
+        const res = await fetch("/api/status", { cache: "no-store", signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const s = await res.json();
+        const ms = Math.round(performance.now() - t0);
+
+        setLight("ok", "정상 작동 중", s.uptimeSeconds < 120
+          ? "방금 켜졌어요. (자고 있다가 깨어났거나 새 버전이 배포됐어요)"
+          : "게임을 바로 시작할 수 있어요.");
+        $("uptime").textContent = fmtUptime(s.uptimeSeconds);
+        $("rooms").textContent = s.rooms;
+        $("playing").textContent = s.roomsPlaying;
+        $("connected").textContent = s.connected + "명";
+        $("waiting").textContent = s.roomsWaiting;
+        $("finished").textContent = s.roomsFinished;
+        $("players").textContent = s.players;
+        $("ms").textContent = ms + "ms";
+        $("version").textContent = s.version;
+      } catch (e) {
+        setLight("bad", "응답 없음", "서버에 연결하지 못했어요. 잠시 뒤 다시 확인하고, 계속 이러면 Render 대시보드를 봐 주세요.");
+      }
+      $("checked").textContent = new Date().toLocaleTimeString("ko-KR");
+      busy = false;
+    }
+
+    check();
+    setInterval(check, 10000);
+  </script>
+</body>
+</html>

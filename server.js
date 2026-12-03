@@ -10,6 +10,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC = path.join(__dirname, "public");
 const ROLE_NAMES = { mafia: "마피아", doctor: "의사", police: "경찰", citizen: "시민" };
 const rooms = new Map();
+const STARTED_AT = Date.now();
 
 // ---------- 유틸 ----------
 const newId = () => crypto.randomBytes(12).toString("hex");
@@ -358,6 +359,26 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // 서버 상태 (방 코드나 이름 같은 개인 정보는 내보내지 않고 숫자만)
+    if (req.method === "GET" && p === "/api/status") {
+      const list = [...rooms.values()];
+      const count = phase => list.filter(r => r.phase === phase).length;
+      return send(res, 200, {
+        ok: true,
+        startedAt: new Date(STARTED_AT).toISOString(),
+        uptimeSeconds: Math.round((Date.now() - STARTED_AT) / 1000),
+        rooms: list.length,
+        roomsWaiting: count("lobby"),
+        roomsPlaying: count("night") + count("day"),
+        roomsFinished: count("end"),
+        players: list.reduce((n, r) => n + r.players.length, 0),
+        connected: list.reduce((n, r) => n + r.clients.size, 0),
+        version: (process.env.RENDER_GIT_COMMIT || "local").slice(0, 7),
+        node: process.version,
+      });
+    }
+
+    if (req.method === "GET" && p === "/status") return serveStatic(req, res, "/status.html");
     if (req.method === "GET") return serveStatic(req, res, p);
     send(res, 405, { error: "method not allowed" });
   } catch (e) {
