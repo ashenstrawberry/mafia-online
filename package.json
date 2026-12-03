@@ -1,0 +1,13 @@
+{
+  "name": "mafia-online",
+  "version": "1.0.0",
+  "description": "각자 폰으로 접속해서 함께 하는 마피아 게임",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,148 @@
+:root {
+  --bg: #0f1116;
+  --card: #1a1d26;
+  --field: #10131a;
+  --line: #2b303d;
+  --text: #eceef3;
+  --muted: #9aa1b1;
+  --mafia: #ef4444;
+  --doctor: #22c55e;
+  --police: #3b82f6;
+  --citizen: #eab308;
+  --accent: #a855f7;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+  padding: 16px;
+}
+
+header { text-align: center; margin: 8px 0 20px; }
+header h1 { margin: 0; font-size: 1.7rem; }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
+
+main {
+  max-width: 480px;
+  margin: 0 auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px 18px;
+}
+
+h2 { margin: 0 0 12px; font-size: 1.25rem; }
+h3 { margin: 20px 0 8px; font-size: 1rem; color: var(--muted); }
+p { line-height: 1.5; }
+.muted { color: var(--muted); }
+.center { text-align: center; }
+.small { font-size: .85rem; }
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: #252a36;
+  color: var(--text);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: not-allowed; }
+
+.primary {
+  width: 100%;
+  margin-top: 14px;
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 700;
+  padding: 14px;
+}
+.secondary { width: 100%; margin-top: 10px; }
+.link { background: none; border: none; color: var(--muted); text-decoration: underline; padding: 6px; }
+
+input[type="text"], select {
+  font: inherit;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  width: 100%;
+}
+input.code { text-transform: uppercase; letter-spacing: .3em; text-align: center; font-weight: 700; }
+
+.field { display: grid; gap: 6px; margin-bottom: 12px; }
+.field label { color: var(--muted); font-size: .9rem; }
+
+.divider { display: flex; align-items: center; gap: 10px; color: var(--muted); margin: 18px 0; font-size: .85rem; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+.room-code {
+  text-align: center;
+  font-size: 2.6rem;
+  font-weight: 800;
+  letter-spacing: .25em;
+  margin: 4px 0;
+}
+.share { text-align: center; font-size: .85rem; color: var(--muted); word-break: break-all; }
+.share code { color: var(--text); }
+
+.players { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.players li {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  background: var(--field); border: 1px solid var(--line); border-radius: 10px;
+  padding: 8px 12px; min-height: 44px;
+}
+.players li.dead .pname { text-decoration: line-through; color: var(--muted); }
+.players li button { padding: 4px 10px; font-size: .85rem; }
+.offline { color: var(--muted); font-size: .8rem; }
+
+.settings { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+.settings label { color: var(--muted); }
+.settings select { width: auto; padding: 8px; }
+.settings input[type="checkbox"] { width: 20px; height: 20px; }
+
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.choices button { min-height: 48px; }
+.choices button.selected { background: var(--accent); border-color: var(--accent); font-weight: 700; }
+
+.my-role {
+  display: flex; justify-content: space-between; align-items: center;
+  border: 2px solid currentColor; border-radius: 12px;
+  padding: 10px 14px; margin-bottom: 14px; font-weight: 800;
+}
+.my-role span { color: var(--text); font-weight: 400; font-size: .85rem; }
+.role-mafia { color: var(--mafia); }
+.role-doctor { color: var(--doctor); }
+.role-police { color: var(--police); }
+.role-citizen { color: var(--citizen); }
+
+.hidden-role { cursor: pointer; }
+
+.banner {
+  text-align: center;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  margin: 10px 0;
+  line-height: 1.5;
+}
+.banner.big { font-size: 1.15rem; }
+
+.progress { text-align: center; color: var(--muted); margin-top: 12px; font-size: .9rem; }
+
+.log { margin-top: 20px; font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+.log ol, .log ul { margin: 6px 0 0; padding-left: 20px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  background: #2a1214; color: #fecaca; border: 1px solid var(--mafia);
+  padding: 10px 16px; border-radius: 10px; max-width: calc(100% - 32px);
+}
