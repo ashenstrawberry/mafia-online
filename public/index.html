@@ -12,6 +12,14 @@
     <p class="sub">각자 폰으로 접속해서 함께 하는 마피아 게임</p>
   </header>
   <main id="app"></main>
+  <section id="chat" class="chat" hidden>
+    <div class="chat-head">💬 채팅 <span id="chat-mode" class="chat-mode"></span></div>
+    <ul id="chat-list" class="chat-list" aria-live="polite"></ul>
+    <form id="chat-form" class="chat-form" autocomplete="off">
+      <input id="chat-input" type="text" maxlength="200" placeholder="메시지 입력">
+      <button type="submit" id="chat-send">전송</button>
+    </form>
+  </section>
   <div id="toast" class="toast" hidden></div>
   <script src="client.js"></script>
 </body>

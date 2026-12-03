@@ -72,6 +72,8 @@ function connect(s) {
 
 // ---------- 첫 화면 ----------
 function renderHome(notice = "") {
+  chatBox.hidden = true;
+  lastChatKey = "";
   const params = new URLSearchParams(location.search);
   const presetCode = (params.get("room") || "").toUpperCase();
   const prev = loadSession(localStorage);
@@ -291,8 +293,68 @@ function renderEnd() {
   }
 }
 
+// ---------- 채팅 ----------
+// 채팅창은 게임 화면과 따로 그려서, 입력 중인 글자가 화면 갱신 때 지워지지 않게 한다
+const chatBox = document.getElementById("chat");
+const chatList = document.getElementById("chat-list");
+const chatMode = document.getElementById("chat-mode");
+const chatInput = document.getElementById("chat-input");
+const chatSend = document.getElementById("chat-send");
+let lastChatKey = "";
+
+const CHANNEL_INFO = {
+  all:   { mode: "전체 대화",        placeholder: "모두에게 메시지 보내기" },
+  mafia: { mode: "🔪 마피아끼리만",   placeholder: "마피아끼리 몰래 대화하기" },
+  dead:  { mode: "👻 죽은 사람끼리만", placeholder: "관전자끼리 대화하기 (산 사람은 못 봐요)" },
+};
+
+function renderChat() {
+  if (!view) { chatBox.hidden = true; return; }
+  chatBox.hidden = false;
+
+  const ch = view.chatChannel;
+  chatMode.textContent = ch ? CHANNEL_INFO[ch].mode : "🌙 밤에는 조용히";
+  chatInput.placeholder = ch ? CHANNEL_INFO[ch].placeholder : "밤에는 말할 수 없어요. 아침을 기다려 주세요.";
+  chatInput.disabled = chatSend.disabled = !ch;
+
+  // 메시지가 바뀌었을 때만 목록을 다시 그림
+  const key = view.chat.map(m => m.id).join(",");
+  if (key === lastChatKey) return;
+  lastChatKey = key;
+
+  const nearBottom = chatList.scrollHeight - chatList.scrollTop - chatList.clientHeight < 60;
+  chatList.innerHTML = view.chat.length
+    ? view.chat.map(m => {
+        if (m.system) return `<li class="system">${esc(m.text)}</li>`;
+        const tag = m.channel === "mafia" ? '<span class="tag mafia">마피아</span>'
+                  : m.channel === "dead" ? '<span class="tag dead">관전</span>' : "";
+        return `<li class="${m.mine ? "mine" : ""} ch-${m.channel}">
+          <div class="who">${tag}${m.mine ? "나" : esc(m.name)}</div>
+          <div class="bubble">${esc(m.text)}</div>
+        </li>`;
+      }).join("")
+    : `<li class="empty">아직 대화가 없어요. 먼저 인사해 보세요! 👋</li>`;
+  if (nearBottom || view.chat[view.chat.length - 1]?.mine) chatList.scrollTop = chatList.scrollHeight;
+}
+
+document.getElementById("chat-form").onsubmit = async e => {
+  e.preventDefault();
+  const text = chatInput.value.trim();
+  if (!text || !session) return;
+  chatSend.disabled = true;
+  try {
+    await post("/api/action", { ...session, type: "chat", text });
+    chatInput.value = "";
+  } catch (err) {
+    toast(err.message);
+  }
+  chatSend.disabled = !view?.chatChannel;
+  chatInput.focus();
+};
+
 let lastPhaseKey = "";
 function render() {
+  renderChat();
   if (!view) return;
   // 게임이 새로 시작되면 역할 카드는 다시 가려 둔다
   const key = `${view.phase}-${view.day}`;

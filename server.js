@@ -55,6 +55,31 @@ function emptyNight() {
   return { mafiaPicks: {}, lastMafiaPick: null, save: null, check: null };
 }
 
+// ---------- 채팅 ----------
+// 채널: all(전체) · mafia(마피아끼리) · dead(죽은 사람끼리)
+const CHAT_LIMIT = 100;
+
+// 지금 이 사람이 말하면 어느 채널로 가는지 (null = 지금은 말할 수 없음)
+function chatChannel(room, p) {
+  if (room.phase === "lobby" || room.phase === "end") return "all";
+  if (!p.alive) return "dead";
+  if (room.phase === "day") return "all";
+  return p.role === "mafia" ? "mafia" : null; // 밤에는 마피아만 몰래 대화
+}
+
+function canRead(room, p, msg) {
+  if (msg.channel === "all" || room.phase === "lobby" || room.phase === "end") return true;
+  if (msg.channel === "mafia") return p.role === "mafia" || !p.alive;
+  if (msg.channel === "dead") return !p.alive;
+  return false;
+}
+
+function pushChat(room, msg) {
+  room.chat.push({ id: ++room.chatSeq, time: Date.now(), ...msg });
+  if (room.chat.length > CHAT_LIMIT) room.chat.splice(0, room.chat.length - CHAT_LIMIT);
+}
+const systemSay = (room, text) => pushChat(room, { system: true, channel: "all", text });
+
 function winner(room) {
   const a = alivePlayers(room);
   const mafia = a.filter(p => p.role === "mafia").length;
@@ -81,6 +106,8 @@ function startGame(room) {
   room.night = emptyNight();
   room.message = "게임이 시작됐어요. 자기 역할을 확인하세요.";
   room.phase = "night";
+  room.chat = []; // 지난 게임의 마피아 대화가 새 게임에 남지 않도록
+  systemSay(room, "🎮 새 게임 시작! 1번째 밤이에요. 밤에는 마피아끼리만 대화할 수 있어요.");
 }
 
 function nightDone(room) {
@@ -105,7 +132,11 @@ function resolveNight(room) {
     room.log.push(`${room.day}번째 밤: ${victim.name}님 사망`);
   }
   room.votes = {};
-  if (!finishIfOver(room)) room.phase = "day";
+  systemSay(room, `☀️ ${room.message}`);
+  if (!finishIfOver(room)) {
+    room.phase = "day";
+    systemSay(room, `${room.day}번째 낮이에요. 자유롭게 토론하고 투표하세요.`);
+  }
 }
 
 function resolveVote(room) {
@@ -129,10 +160,12 @@ function resolveVote(room) {
     room.message = `투표 결과(${summary || "모두 기권"}) — 아무도 처형되지 않았습니다.`;
     room.log.push(`${room.day}번째 낮: 처형 없음`);
   }
+  systemSay(room, `⚖️ ${room.message}`);
   if (!finishIfOver(room)) {
     room.day++;
     room.night = emptyNight();
     room.phase = "night";
+    systemSay(room, `🌙 ${room.day}번째 밤이에요. 전체 채팅은 아침까지 닫혀요.`);
   }
 }
 
@@ -141,6 +174,7 @@ function finishIfOver(room) {
   if (!w) return false;
   room.winner = w;
   room.phase = "end";
+  systemSay(room, w === "mafia" ? "🔪 마피아 승리! 이제 모든 대화가 공개돼요." : "🎉 시민 승리! 이제 모든 대화가 공개돼요.");
   return true;
 }
 
@@ -169,6 +203,10 @@ function viewFor(room, pid) {
     })),
     policeLog: me.role === "police" ? me.policeLog : [],
     lanUrls: lanUrls(),
+    chatChannel: chatChannel(room, me),
+    chat: room.chat
+      .filter(m => canRead(room, me, m))
+      .map(m => ({ id: m.id, system: !!m.system, channel: m.channel, name: m.name || "", text: m.text, mine: m.by === me.id })),
   };
   if (room.phase === "night" && me.alive) {
     const n = room.night;
@@ -257,6 +295,17 @@ function handleAction(room, me, body) {
       if (alivePlayers(room).every(p => room.votes[p.id])) resolveVote(room);
       break;
     }
+    case "chat": {
+      const text = String(body.text || "").trim().slice(0, 200);
+      if (!text) throw new Error("메시지를 입력해 주세요.");
+      const channel = chatChannel(room, me);
+      if (!channel) throw new Error("밤에는 말할 수 없어요. 아침까지 기다려 주세요.");
+      const now = Date.now();
+      if (now - (me.lastChatAt || 0) < 700) throw new Error("너무 빨라요. 잠시 후 다시 보내 주세요.");
+      me.lastChatAt = now;
+      pushChat(room, { by: me.id, name: me.name, channel, text });
+      break;
+    }
     case "endVote":
       if (!isHost || room.phase !== "day") throw new Error("방장만 할 수 있어요.");
       resolveVote(room);
@@ -311,6 +360,7 @@ const server = http.createServer(async (req, res) => {
         settings: { mafia: 0, doctor: true, police: true },
         players: [{ id: pid, name, role: null, alive: true, connected: false, policeLog: [] }],
         night: emptyNight(), votes: {}, clients: new Set(), lastActive: Date.now(),
+        chat: [], chatSeq: 0,
       });
       return send(res, 200, { code, pid });
     }

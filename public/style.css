@@ -141,6 +141,43 @@ input.code { text-transform: uppercase; letter-spacing: .3em; text-align: center
 .log { margin-top: 20px; font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
 .log ol, .log ul { margin: 6px 0 0; padding-left: 20px; }
 
+/* ---------- 채팅 ---------- */
+.chat {
+  max-width: 480px;
+  margin: 12px auto 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+}
+.chat-head { font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+.chat-mode { font-weight: 400; font-size: .8rem; color: var(--muted); }
+.chat-list {
+  list-style: none; margin: 10px 0; padding: 0;
+  height: 240px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.chat-list li { max-width: 85%; align-self: flex-start; }
+.chat-list li.mine { align-self: flex-end; text-align: right; }
+.chat-list .who { font-size: .75rem; color: var(--muted); margin-bottom: 2px; }
+.chat-list .bubble {
+  display: inline-block; text-align: left;
+  background: var(--field); border: 1px solid var(--line);
+  border-radius: 12px; padding: 7px 11px; line-height: 1.4;
+  word-break: break-word;
+}
+.chat-list li.mine .bubble { background: #3b2457; border-color: var(--accent); }
+.chat-list li.ch-mafia .bubble { border-color: var(--mafia); background: #2a1214; }
+.chat-list li.ch-dead .bubble { border-style: dashed; color: var(--muted); }
+.chat-list li.system { align-self: center; max-width: 100%; text-align: center; font-size: .8rem; color: var(--muted); }
+.chat-list .empty { align-self: center; color: var(--muted); font-size: .85rem; margin: auto; }
+.tag { font-size: .7rem; padding: 1px 6px; border-radius: 999px; margin-right: 4px; border: 1px solid currentColor; }
+.tag.mafia { color: var(--mafia); }
+.tag.dead { color: var(--muted); }
+.chat-form { display: flex; gap: 8px; }
+.chat-form input { flex: 1; padding: 10px 12px; }
+.chat-form button { flex: none; }
+
 .toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
   background: #2a1214; color: #fecaca; border: 1px solid var(--mafia);
